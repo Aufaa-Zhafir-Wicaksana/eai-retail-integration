@@ -1,0 +1,81 @@
+version: '3.8'
+
+services:
+  # ==========================================
+  # LAYER INFRASTRUKTUR (BROKER & DATABASE)
+  # ==========================================
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: eai-rabbitmq
+    ports:
+      - "5672:5672"   # Port data AMQP
+      - "15672:15672" # Port Dashboard Management UI
+    networks:
+      - eai-network
+
+  mysql:
+    image: mysql:8.0
+    container_name: eai-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_DATABASE: pos_db
+    ports:
+      - "3306:3306"
+    networks:
+      - eai-network
+
+  postgres:
+    image: postgres:15
+    container_name: eai-postgres
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: inventory_db
+    ports:
+      - "5432:5432"
+    networks:
+      - eai-network
+
+  mongodb:
+    image: mongo:6.0
+    container_name: eai-mongodb
+    ports:
+      - "27017:27017"
+    networks:
+      - eai-network
+
+  # ==========================================
+  # LAYER APLIKASI (MICROSERVICES)
+  # ==========================================
+  pos-service:
+    build: ./pos-service
+    container_name: eai-pos-service
+    ports:
+      - "8000:8000"
+    depends_on:
+      - rabbitmq
+      - mysql
+    networks:
+      - eai-network
+
+  inventory-service:
+    build: ./inventory-service
+    container_name: eai-inventory-service
+    depends_on:
+      - rabbitmq
+      - postgres
+    networks:
+      - eai-network
+
+  accounting-service:
+    build: ./accounting-service
+    container_name: eai-accounting-service
+    depends_on:
+      - rabbitmq
+      - mongodb
+    networks:
+      - eai-network
+
+networks:
+  eai-network:
+    driver: bridge
